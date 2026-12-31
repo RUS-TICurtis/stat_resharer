@@ -7,13 +7,13 @@ plugins {
 }
 
 android {
-    namespace = "com.stat_resharer"
+    namespace = "com.resharer"
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId = "com.stat_resharer"
+        applicationId = "com.resharer"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

@@ -11,7 +11,7 @@ if (Test-Path $studioJbr) {
 }
 
 Write-Host "=======================================================" -ForegroundColor Cyan
-Write-Host " Stat Resharer - Android Build & Install Tool" -ForegroundColor Cyan
+Write-Host " Resharer - Android Build & Install Tool" -ForegroundColor Cyan
 Write-Host "=======================================================" -ForegroundColor Cyan
 
 Write-Host "`nSelect Android build target:" -ForegroundColor Yellow
@@ -41,11 +41,11 @@ $isRelease = ($targetChoice -notin @("5", "6"))
 $exportDir = "C:\Users\Curtis\Desktop\_iterative_development"
 $buildType = if ($isRelease) { "release" } else { "debug" }
 $existingApks = if (Test-Path $exportDir) {
-    Get-ChildItem -Path $exportDir -Filter "StatResharer_*.apk" -ErrorAction SilentlyContinue
+    Get-ChildItem -Path $exportDir -Filter "Resharer_*.apk" -ErrorAction SilentlyContinue
 } else { @() }
 $maxNum = 0
 foreach ($file in $existingApks) {
-    if ($file.Name -match "StatResharer_(?:release|debug)_(\d+)") {
+    if ($file.Name -match "Resharer_(?:release|debug)_(\d+)") {
         $num = [int]$Matches[1]
         if ($num -gt $maxNum) { $maxNum = $num }
     }
@@ -82,9 +82,9 @@ if ($isRelease -and -not (Test-Path "keystore.properties")) {
     Write-Host "`n[*] No keystore.properties found for release signing." -ForegroundColor Yellow
     $genKey = (Read-Host "Generate a local release keystore (release.jks) now? [Y/n]").Trim().ToLower()
     if ($genKey -eq "" -or $genKey -eq "y" -or $genKey -eq "yes") {
-        $alias = "stat_resharer"
+        $alias = "resharer"
         $pass = -join ((65..90) + (97..122) + (48..57) | Get-Random -Count 16 | ForEach-Object { [char]$_ })
-        keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias $alias -storepass $pass -keypass $pass -dname "CN=StatResharer, OU=Dev, O=Local, L=Local, ST=Local, C=US"
+        keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias $alias -storepass $pass -keypass $pass -dname "CN=Resharer, OU=Dev, O=Local, L=Local, ST=Local, C=US"
         if ($LASTEXITCODE -eq 0) {
             @"
 storeFile=release.jks
@@ -174,7 +174,7 @@ if (-not $skipExport) {
         $existingApks | Remove-Item -Force
     }
 
-    $destApk = Join-Path $exportDir "StatResharer_${buildType}_${iterSuffix}.apk"
+    $destApk = Join-Path $exportDir "Resharer_${buildType}_${iterSuffix}.apk"
     Copy-Item -Path $apkPath -Destination $destApk -Force
     Write-Host "Copied to: $destApk" -ForegroundColor Green
 } else {

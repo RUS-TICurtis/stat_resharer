@@ -21,5 +21,5 @@
 #-renamesourcefileattribute SourceFile
 
 # Keep Shizuku UserService & AIDL interface for R8 release builds
--keep class com.stat_resharer.shizuku.TelegramShizukuUserService { *; }
--keep class com.stat_resharer.shizuku.ITelegramShizukuService** { *; }
+-keep class com.resharer.shizuku.TelegramShizukuUserService { *; }
+-keep class com.resharer.shizuku.ITelegramShizukuService** { *; }

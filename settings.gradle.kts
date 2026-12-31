@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Stat_resharer"
+rootProject.name = "Resharer"
 include(":app")

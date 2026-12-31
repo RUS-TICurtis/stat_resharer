@@ -39,3 +39,27 @@ Replaced the top-level **WA Business** tab with a **pure-Kotlin MP4/video-to-MP3
 
 ### Breakage Audit Fix
 - `app/src/main/java/com/stat_resharer/audio/Mp3PlaybackService.kt`: Called `startForegroundWithNotification` immediately on `ACTION_PLAY` and switched `MediaPlayer.prepare()` to `prepareAsync()` to prevent Android 8+ `ForegroundServiceDidNotStartInTimeException` and main-thread ANRs; guarded `Mp3PlaybackService.stop(context)` when inactive.
+
+## 2026-12-31 — Rename to Resharer, Inbound Share "Save" Sheet, and Middle "Reshare" Queue Tab
+
+### Full Rename (`com.stat_resharer` → `com.resharer`)
+- Moved package directories from `com/stat_resharer` to `com/resharer` across `main`, `aidl`, `test`, and `androidTest`.
+- Updated `settings.gradle.kts` (`rootProject.name = "Resharer"`), `app/build.gradle.kts` (`namespace` & `applicationId = "com.resharer"`), `app/proguard-rules.pro`, `strings.xml` (`app_name = Resharer`), `themes.xml` (`Theme.Resharer`), `Theme.kt` (`ResharerTheme`), `Mp3PlaybackService.kt` intent actions, `SourcePreferences.kt` (`PREFS_NAME = "resharer_prefs"`, `DEFAULT_GALLERY_SUBFOLDER = "Resharer"`), `Mp3Repository.kt` (`OUTPUT_SUBFOLDER = "Resharer"`), UI copy, `ExampleInstrumentedTest.kt`, and `build_android.ps1`.
+- **Reasoning**: Aligns the codebase, app bundle, UI copy, and default output folders under the **Resharer** brand.
+
+### Inbound Android Share Sheet (`*/*` + `InboundShareSheet`)
+- `app/src/main/AndroidManifest.xml`: Expanded `ACTION_SEND` and `ACTION_SEND_MULTIPLE` intent filters to `*/*` so general files can be shared in alongside photos and videos.
+- `app/src/main/java/com/resharer/ui/components/InboundShareSheet.kt`: New Material 3 `ModalBottomSheet` replacing the video-only `AlertDialog`, offering **Save** (all items, switches to `Saved` tab), **Reshare** (adds items to the Reshare queue and opens the `Reshare` tab), and **Convert to MP3** (when any video is in the batch).
+- `app/src/main/java/com/resharer/ui/MainUiState.kt` & `StatusViewModel.kt`: Updated `InboundShareAction` to `NONE` / `SHOW_ACTION_SHEET`, renamed `inboundVideoChoiceItems` to `inboundChoiceItems`, and wired `chooseInboundSave()`, `chooseInboundReshare()`, and `chooseInboundConvertToMp3()`.
+
+### Center "Reshare" Navbar Tab (Queue & Multi-Share Hub)
+- `app/src/main/java/com/resharer/data/StatusModels.kt`: Inserted `MediaSource.RESHARE` in the middle (`WhatsApp | MP3 | Reshare | Telegram | Saved`).
+- `app/src/main/java/com/resharer/data/ReshareModels.kt` & `ReshareQueueStore.kt`: Added queue/history models, pure reordering/dedup/history-cap helpers, and `SharedPreferences` JSON persistence (capped at 20 history items, zero new dependencies).
+- `app/src/main/java/com/resharer/share/ShareHelper.kt`: Added optional `caption` (`Intent.EXTRA_TEXT`) to `shareSingle`/`shareMultiple` and `analyzeMultiShareCompatibility()` for smart batch vs. guided 1-by-1 sharing (e.g., Instagram Stories, Snapchat, mixed media).
+- `app/src/main/java/com/resharer/ui/components/ReshareQueueScreen.kt`: New modular screen with drag-to-reorder grip handle (`AppIcons.DragHandle`), accessible up/down reorder controls, preview tap, optional caption, target app bar, guided step-by-step dialog, **Save All**, **Convert Videos to MP3**, and **Recent Reshares** history.
+- `app/src/main/java/com/resharer/ui/components/MainMediaComponents.kt`, `AppIcons.kt`, `MainScreen.kt`: Added `AppIcons.Reshare`, multi-select `Queue` action chip, `BadgedBox` count badge on the center `Reshare` navbar item, and compatibility prompt dialog.
+- `app/src/main/java/com/resharer/data/StatusRepository.kt`: Guarded `loadItems(MediaSource.RESHARE)` to return `emptyList()`.
+
+### Tests
+- Updated `app/src/test/java/com/resharer/ui/InboundShareRoutingTest.kt`.
+- Added `app/src/test/java/com/resharer/data/ReshareQueueLogicTest.kt`.
