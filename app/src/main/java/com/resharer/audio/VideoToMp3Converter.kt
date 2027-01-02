@@ -158,7 +158,7 @@ object VideoToMp3Converter {
         inChannels: Int,
         bitrate: Mp3Bitrate
     ): Mp3Encoder {
-        val targetRate = if (Mp3Tables.sampleRateIndex(inSampleRate) >= 0) inSampleRate else 44100
+        val targetRate = if (inSampleRate == 32000 || inSampleRate == 44100 || inSampleRate == 48000) inSampleRate else 44100
         val targetCh = if (inChannels <= 1) 1 else 2
         return Mp3Encoder(sampleRate = targetRate, channels = targetCh, bitrate = bitrate)
     }

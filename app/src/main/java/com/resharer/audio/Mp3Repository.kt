@@ -118,6 +118,76 @@ class Mp3Repository(private val context: Context) {
         }.getOrDefault(false)
     }
 
+    suspend fun readTags(item: ConvertedMp3Item): Id3Metadata = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = if (item.uri.scheme == "file") {
+                File(item.uri.path ?: return@withContext Id3Metadata()).readBytes()
+            } else {
+                contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return@withContext Id3Metadata()
+            }
+            Id3TagEditor.readTags(bytes)
+        }.getOrDefault(Id3Metadata(title = item.displayName.substringBeforeLast('.')))
+    }
+
+    suspend fun updateFileAndTags(
+        item: ConvertedMp3Item,
+        newBaseName: String,
+        metadata: Id3Metadata
+    ): ConvertedMp3Item = withContext(Dispatchers.IO) {
+        val currentBytes = if (item.uri.scheme == "file") {
+            File(item.uri.path ?: throw IllegalStateException("Invalid file path")).readBytes()
+        } else {
+            contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Unable to read MP3 file")
+        }
+
+        val updatedBytes = Id3TagEditor.writeTags(currentBytes, metadata)
+
+        if (item.uri.scheme == "file") {
+            val oldFile = File(item.uri.path ?: throw IllegalStateException("Invalid file path"))
+            oldFile.writeBytes(updatedBytes)
+            val desiredName = "${sanitizeBaseName(newBaseName)}.mp3"
+            val targetFile = if (!oldFile.name.equals(desiredName, ignoreCase = false)) {
+                val unique = resolveUniqueLegacyFile(oldFile.parentFile ?: legacyOutputDir(), desiredName)
+                if (oldFile.renameTo(unique)) unique else oldFile
+            } else {
+                oldFile
+            }
+            MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), arrayOf("audio/mpeg"), null)
+            item.copy(
+                id = targetFile.absolutePath,
+                uri = Uri.fromFile(targetFile),
+                displayName = targetFile.name,
+                sizeBytes = targetFile.length()
+            )
+        } else {
+            contentResolver.openOutputStream(item.uri, "wt")?.use { out ->
+                out.write(updatedBytes)
+            } ?: throw IllegalStateException("Unable to write MP3 file")
+
+            val desiredName = "${sanitizeBaseName(newBaseName)}.mp3"
+            val values = ContentValues().apply {
+                if (metadata.title.isNotBlank()) put(MediaStore.Audio.Media.TITLE, metadata.title.trim())
+                if (metadata.artist.isNotBlank()) put(MediaStore.Audio.Media.ARTIST, metadata.artist.trim())
+                if (metadata.album.isNotBlank()) put(MediaStore.Audio.Media.ALBUM, metadata.album.trim())
+            }
+            val finalName = if (desiredName != item.displayName) {
+                val unique = makeUniqueFileName(desiredName)
+                values.put(MediaStore.Audio.Media.DISPLAY_NAME, unique)
+                unique
+            } else {
+                item.displayName
+            }
+            if (values.size() > 0) {
+                runCatching { contentResolver.update(item.uri, values, null, null) }
+            }
+            item.copy(
+                displayName = finalName,
+                sizeBytes = updatedBytes.size.toLong()
+            )
+        }
+    }
+
     private fun publishToMusic(tempFile: File, desiredName: String): ConvertedMp3Item {
         val durationMs = readDurationMs(tempFile)
         val sizeBytes = tempFile.length()

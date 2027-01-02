@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.resharer.audio.ConversionJobState
 import com.resharer.audio.ConvertedMp3Item
+import com.resharer.audio.Id3Metadata
 import com.resharer.audio.Mp3Bitrate
 import com.resharer.audio.Mp3Repository
 import com.resharer.audio.NoAudioTrackException
@@ -707,6 +708,42 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
     fun cancelMp3Conversion() {
         conversionJob?.cancel()
         conversionJob = null
+    }
+
+    fun openEditMp3Dialog(item: ConvertedMp3Item) {
+        viewModelScope.launch {
+            val tags = mp3Repository.readTags(item)
+            val fallbackTitle = tags.title.ifBlank { item.displayName.substringBeforeLast('.') }
+            _uiState.update {
+                it.copy(
+                    editingMp3Item = item,
+                    editingMp3Metadata = tags.copy(title = fallbackTitle)
+                )
+            }
+        }
+    }
+
+    fun dismissEditMp3Dialog() {
+        _uiState.update { it.copy(editingMp3Item = null, editingMp3Metadata = null) }
+    }
+
+    fun saveMp3Edit(item: ConvertedMp3Item, newBaseName: String, metadata: Id3Metadata) {
+        viewModelScope.launch {
+            runCatching {
+                mp3Repository.updateFileAndTags(item, newBaseName, metadata)
+            }.onSuccess { updated ->
+                _uiState.update { st ->
+                    st.copy(
+                        editingMp3Item = null,
+                        editingMp3Metadata = null,
+                        mp3Items = st.mp3Items.map { if (it.id == item.id) updated else it }
+                    )
+                }
+                showMessage("Saved tags for ${updated.displayName}")
+            }.onFailure { e ->
+                showMessage(e.localizedMessage ?: "Could not update MP3 tags")
+            }
+        }
     }
 
     fun deleteMp3(item: ConvertedMp3Item) {

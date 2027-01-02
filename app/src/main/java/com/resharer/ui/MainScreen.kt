@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +78,7 @@ import com.resharer.ui.components.FolderOnboardingCard
 import com.resharer.ui.components.InboundShareSheet
 import com.resharer.ui.components.MediaFilterTabs
 import com.resharer.ui.components.Mp3ConverterContent
+import com.resharer.ui.components.Mp3EditTagDialog
 import com.resharer.ui.components.MultiSelectActionBar
 import com.resharer.ui.components.ReshareQueueScreen
 import com.resharer.ui.components.ShizukuGuideDialog
@@ -119,7 +121,7 @@ fun MainScreen(
     }
 
     val mp3VideoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) {
             val needsLegacyWrite = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
@@ -385,7 +387,11 @@ fun MainScreen(
                     !uiState.isSelectionMode
                 ) {
                     FloatingActionButton(
-                        onClick = { mp3VideoPickerLauncher.launch(arrayOf("video/*")) }
+                        onClick = {
+                            mp3VideoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                            )
+                        }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
@@ -539,6 +545,7 @@ fun MainScreen(
                             },
                             onSelectBitrate = { viewModel.setMp3Bitrate(it) },
                             onCancelConversion = { viewModel.cancelMp3Conversion() },
+                            onEditMp3 = { mp3 -> viewModel.openEditMp3Dialog(mp3) },
                             onShareMp3 = { mp3 ->
                                 handleShareResult(ShareHelper.shareAudio(context, mp3, ShareTarget.SYSTEM))
                             },
@@ -839,6 +846,19 @@ fun MainScreen(
                     viewModel.requestShizukuPermission()
                 },
                 onDismiss = { viewModel.dismissShizukuGuide() }
+            )
+        }
+
+        val editingItem = uiState.editingMp3Item
+        val editingMeta = uiState.editingMp3Metadata
+        if (editingItem != null && editingMeta != null) {
+            Mp3EditTagDialog(
+                initialFileName = editingItem.displayName,
+                initialMetadata = editingMeta,
+                onDismiss = { viewModel.dismissEditMp3Dialog() },
+                onSave = { newName, meta ->
+                    viewModel.saveMp3Edit(editingItem, newName, meta)
+                }
             )
         }
     }

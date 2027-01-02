@@ -2,6 +2,7 @@ package com.resharer.ui
 
 import com.resharer.audio.ConversionJobState
 import com.resharer.audio.ConvertedMp3Item
+import com.resharer.audio.Id3Metadata
 import com.resharer.audio.Mp3Bitrate
 import com.resharer.data.AppSettings
 import com.resharer.data.MediaFilter
@@ -50,6 +51,8 @@ data class MainUiState(
     val mp3Items: List<ConvertedMp3Item> = emptyList(),
     val mp3JobState: ConversionJobState = ConversionJobState(),
     val mp3Bitrate: Mp3Bitrate = Mp3Bitrate.KBPS_192,
+    val editingMp3Item: ConvertedMp3Item? = null,
+    val editingMp3Metadata: Id3Metadata? = null,
     val hasWaBusinessAccess: Boolean = false,
     val hasAudioReadPermission: Boolean = true,
     val isSettingsOpen: Boolean = false,

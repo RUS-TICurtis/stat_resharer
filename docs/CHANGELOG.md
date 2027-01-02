@@ -63,3 +63,14 @@ Replaced the top-level **WA Business** tab with a **pure-Kotlin MP4/video-to-MP3
 ### Tests
 - Updated `app/src/test/java/com/resharer/ui/InboundShareRoutingTest.kt`.
 - Added `app/src/test/java/com/resharer/data/ReshareQueueLogicTest.kt`.
+
+## 2027-01-02 — Ported Local MP3 Fixes onto `Resharer` (`9ed106f`) & Post-Change Audit
+- Pulled `origin/main` commit `9ed106f` (*Rename to Resharer, add inbound Save sheet & center Reshare queue tab*).
+- Ported all local work cleanly onto the `com.resharer` package structure:
+  - `gradle.properties`: Removed hardcoded `org.gradle.java.home` pointing to missing Android Studio JBR so Gradle uses system `JAVA_HOME` (JDK 21).
+  - `gradle/libs.versions.toml`, `app/build.gradle.kts`, `app/src/main/java/com/resharer/audio/Mp3Encoder.kt`, `VideoToMp3Converter.kt`: Replaced hand-rolled MP3 encoder with `de.sciss:jump3r:1.0.5` (LAME 3.98.4, zero NDK/`.so`) and removed obsolete `Mp3Tables.kt`.
+  - `app/src/main/java/com/resharer/audio/Id3TagEditor.kt`, `Mp3Repository.kt`, `ui/components/Mp3EditTagDialog.kt`, `ui/components/Mp3ConverterScreen.kt`, `ui/MainUiState.kt`, `ui/StatusViewModel.kt`, `ui/MainScreen.kt`, `test/.../Id3TagEditorTest.kt`: Ported bundled MP3 rename + ID3v2.3 tag/cover art editor with MediaStore `TITLE`/`ARTIST`/`ALBUM` sync.
+  - `app/src/main/java/com/resharer/ui/MainScreen.kt`: Ported native Android `PickMultipleVisualMedia(VideoOnly)` picker for the MP3 tab FAB.
+- Post-change audit:
+  - `git grep -n -E "stat_resharer|Stat Resharer|Mp3Tables" -- app/ gradle/ build.gradle.kts settings.gradle.kts build_android.ps1` → `NO_STRAY_REFS`.
+  - `.\gradlew.bat testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 1m 38s`.

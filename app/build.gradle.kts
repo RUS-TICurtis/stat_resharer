@@ -109,6 +109,7 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.jump3r)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
@@ -59,6 +60,7 @@ fun Mp3ConverterContent(
     onBeforePlay: () -> Unit = {},
     onSelectBitrate: (Mp3Bitrate) -> Unit,
     onCancelConversion: () -> Unit,
+    onEditMp3: (ConvertedMp3Item) -> Unit,
     onShareMp3: (ConvertedMp3Item) -> Unit,
     onDeleteMp3: (ConvertedMp3Item) -> Unit,
     modifier: Modifier = Modifier
@@ -227,6 +229,7 @@ fun Mp3ConverterContent(
                             Mp3PlaybackService.toggleOrPlay(context, item)
                         },
                         onStop = { Mp3PlaybackService.stop(context) },
+                        onEdit = { onEditMp3(item) },
                         onShare = { onShareMp3(item) },
                         onDelete = {
                             if (isActive) Mp3PlaybackService.stop(context)
@@ -246,6 +249,7 @@ private fun Mp3ItemRow(
     isPlaying: Boolean,
     onTogglePlay: () -> Unit,
     onStop: () -> Unit,
+    onEdit: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -297,6 +301,12 @@ private fun Mp3ItemRow(
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Edit tags & rename"
                 )
             }
             IconButton(onClick = onShare) {
