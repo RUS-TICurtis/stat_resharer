@@ -35,6 +35,113 @@ class StatusRepository(
         }
     }
 
+    fun hasWhatsAppMediaFolderAccess(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return hasMediaStoreReadPermission()
+        }
+        val mainTree = preferences.getTreeUri(MediaSource.WHATSAPP)
+        if (mainTree != null && !isStatusesOnlyTree(mainTree)) return true
+        if (preferences.getIncludeWhatsAppBusiness()) {
+            val bizTree = preferences.getWaBusinessTreeUri()
+            if (bizTree != null && !isStatusesOnlyTree(bizTree)) return true
+        }
+        return false
+    }
+
+    private fun isStatusesOnlyTree(treeUri: Uri): Boolean {
+        return runCatching {
+            val docId = DocumentsContract.getTreeDocumentId(treeUri)
+            docId.endsWith("/.Statuses", ignoreCase = true) || docId.endsWith(":.Statuses", ignoreCase = true)
+        }.getOrDefault(false)
+    }
+
+    suspend fun loadWhatsAppFolderItems(folder: WhatsAppFolder): List<StatusItem> = withContext(Dispatchers.IO) {
+        val savedNames = loadSavedItemsInternal().mapTo(HashSet()) { it.displayName }
+        val rawItems = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val primary = preferences.getTreeUri(MediaSource.WHATSAPP)?.let {
+                scanWhatsAppTreeForFolder(it, folder)
+            }.orEmpty()
+            val business = if (preferences.getIncludeWhatsAppBusiness()) {
+                preferences.getWaBusinessTreeUri()?.let {
+                    scanWhatsAppTreeForFolder(it, folder)
+                }.orEmpty()
+            } else {
+                emptyList()
+            }
+            primary + business
+        } else {
+            val primaryPaths = listOf(
+                "WhatsApp/Media/${folder.subfolderName}",
+                "Android/media/com.whatsapp/WhatsApp/Media/${folder.subfolderName}"
+            )
+            val primary = scanLegacyRelPaths(primaryPaths, MediaSource.WHATSAPP, includeFiles = folder.includeFiles)
+                .map { it.copy(isEphemeral = folder.isEphemeral24h) }
+            val business = if (preferences.getIncludeWhatsAppBusiness()) {
+                val bizPaths = listOf(
+                    "WhatsApp Business/Media/${folder.subfolderName}",
+                    "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/${folder.subfolderName}"
+                )
+                scanLegacyRelPaths(bizPaths, MediaSource.WHATSAPP, includeFiles = folder.includeFiles)
+                    .map { it.copy(isEphemeral = folder.isEphemeral24h) }
+            } else {
+                emptyList()
+            }
+            primary + business
+        }
+        val filtered = if (folder.isFileCentric) rawItems else rawItems.filter { it.type != MediaType.FILE }
+        StatusMediaUtils.applySavedFlagsAndSort(filtered, savedNames)
+    }
+
+    private fun scanWhatsAppTreeForFolder(treeUri: Uri, folder: WhatsAppFolder): List<StatusItem> {
+        val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val statusesOnly = isStatusesOnlyTree(treeUri)
+        val targetDocId = when {
+            statusesOnly && folder == WhatsAppFolder.STATUSES -> rootDocId
+            statusesOnly -> return emptyList()
+            else -> findSafChildDirDocId(treeUri, rootDocId, folder.subfolderName) ?: return emptyList()
+        }
+        val results = mutableListOf<StatusItem>()
+        querySafFolder(
+            treeUri = treeUri,
+            parentDocId = targetDocId,
+            source = MediaSource.WHATSAPP,
+            includeFiles = folder.includeFiles,
+            depth = 0,
+            maxDepth = if (folder.recursive) 2 else 0,
+            out = results,
+            isEphemeral = folder.isEphemeral24h,
+            skipDirNames = if (folder == WhatsAppFolder.STATUSES) emptySet() else WHATSAPP_SKIP_DIRS
+        )
+        return results
+    }
+
+    private fun findSafChildDirDocId(treeUri: Uri, parentDocId: String, targetName: String): String? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        return try {
+            contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                while (cursor.moveToNext()) {
+                    if (idIdx < 0 || nameIdx < 0) continue
+                    val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) else null
+                    val name = cursor.getString(nameIdx) ?: continue
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name.equals(targetName, ignoreCase = true)) {
+                        return@use cursor.getString(idIdx)
+                    }
+                }
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun loadItems(source: MediaSource): List<StatusItem> = withContext(Dispatchers.IO) {
         val savedItems = loadSavedItemsInternal()
         if (source == MediaSource.SAVED) {
@@ -393,7 +500,9 @@ class StatusRepository(
         includeFiles: Boolean,
         depth: Int,
         maxDepth: Int,
-        out: MutableList<StatusItem>
+        out: MutableList<StatusItem>,
+        isEphemeral: Boolean = source.isEphemeral24h,
+        skipDirNames: Set<String> = emptySet()
     ) {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
         val projection = arrayOf(
@@ -423,7 +532,8 @@ class StatusRepository(
                     val size = if (sizeIdx >= 0) cursor.getLong(sizeIdx) else 0L
 
                     if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (depth < maxDepth && !displayName.startsWith(".")) {
+                        val skip = skipDirNames.any { it.equals(displayName, ignoreCase = true) }
+                        if (depth < maxDepth && !displayName.startsWith(".") && !skip) {
                             childDirs.add(docId)
                         }
                         continue
@@ -444,7 +554,8 @@ class StatusRepository(
                             lastModified = lastModified,
                             size = size,
                             source = source,
-                            isSaved = source == MediaSource.SAVED
+                            isSaved = source == MediaSource.SAVED,
+                            isEphemeral = isEphemeral
                         )
                     )
                 }
@@ -463,7 +574,9 @@ class StatusRepository(
                 includeFiles = includeFiles,
                 depth = depth + 1,
                 maxDepth = maxDepth,
-                out = out
+                out = out,
+                isEphemeral = isEphemeral,
+                skipDirNames = skipDirNames
             )
         }
     }
@@ -699,5 +812,9 @@ class StatusRepository(
             "${context.packageName}.fileprovider",
             targetFile
         )
+    }
+
+    companion object {
+        private val WHATSAPP_SKIP_DIRS = setOf("Sent", "Private")
     }
 }

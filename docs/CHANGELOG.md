@@ -74,3 +74,10 @@ Replaced the top-level **WA Business** tab with a **pure-Kotlin MP4/video-to-MP3
 - Post-change audit:
   - `git grep -n -E "stat_resharer|Stat Resharer|Mp3Tables" -- app/ gradle/ build.gradle.kts settings.gradle.kts build_android.ps1` → `NO_STRAY_REFS`.
   - `.\gradlew.bat testDebugUnitTest --console=plain` → `BUILD SUCCESSFUL in 1m 38s`.
+
+### WhatsApp Full Media Browser (Top Chip Bar)
+- Added `WhatsAppFolder` (`Statuses`, `Docs`, `Images`, `Video`, `Audio`, `Voice Notes`) in `app/src/main/java/com/resharer/data/StatusModels.kt` and `isEphemeral` flag on `StatusItem` / `StatusMediaUtils.computeExpiry` so 24h expiry badges only appear on Statuses.
+- Updated `MediaSource.WHATSAPP.safRelativePath` and `SourcePreferences.WA_BUSINESS_SAF_PATH` to target the parent `Media` directory (keeping backwards compatibility for existing `.Statuses`-only grants).
+- Added `hasWhatsAppMediaFolderAccess()` and `loadWhatsAppFolderItems(folder)` in `app/src/main/java/com/resharer/data/StatusRepository.kt`, skipping `Sent/` and `Private/` subfolders and scanning `Voice Notes` recursively.
+- Added in-memory `activeWhatsAppFolder` (defaults to `STATUSES` on cold start/restart, remembers last chip across tab switches) in `MainUiState.kt` / `StatusViewModel.kt`.
+- Added modular `app/src/main/java/com/resharer/ui/components/WhatsAppFolderBar.kt` and wired it into `MainScreen.kt` (showing `FileListRow` for Docs/Audio/Voice Notes and grid/viewer for Statuses/Images/Video).

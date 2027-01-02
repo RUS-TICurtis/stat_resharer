@@ -31,6 +31,7 @@ import com.resharer.data.StatusRepository
 import com.resharer.data.StepByStepShareState
 import com.resharer.data.TelegramFolder
 import com.resharer.data.TelegramFolderSummary
+import com.resharer.data.WhatsAppFolder
 import com.resharer.share.ShareTarget
 import com.resharer.shizuku.ShizukuBridge
 import com.resharer.shizuku.ShizukuStatus
@@ -891,6 +892,21 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun selectWhatsAppFolder(folder: WhatsAppFolder) {
+        if (_uiState.value.activeWhatsAppFolder == folder && _uiState.value.whatsappFolderItems.containsKey(folder)) {
+            _uiState.update { it.copy(selectedFilter = MediaFilter.ALL, selectedIds = emptySet()) }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                activeWhatsAppFolder = folder,
+                selectedFilter = MediaFilter.ALL,
+                selectedIds = emptySet()
+            )
+        }
+        refreshSource(MediaSource.WHATSAPP, showSpinner = true)
+    }
+
     private fun refreshAllLoadedSourcesAfterSaveConfigChange() {
         if (_uiState.value.selectedSource == MediaSource.TELEGRAM) {
             refreshTelegramData(showSpinner = false)
@@ -935,6 +951,30 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         mp3Items = mp3s,
+                        isLoading = false,
+                        isRefreshing = false
+                    )
+                }
+                return@launch
+            }
+
+            if (source == MediaSource.WHATSAPP) {
+                val folder = _uiState.value.activeWhatsAppFolder
+                val hasMediaAccess = repository.hasWhatsAppMediaFolderAccess()
+                val items = repository.loadWhatsAppFolderItems(folder)
+                _uiState.update { state ->
+                    val updatedWaMap = state.whatsappFolderItems.toMutableMap().apply {
+                        put(folder, items)
+                    }
+                    val validIds = items.mapTo(HashSet()) { it.id }
+                    state.copy(
+                        hasWhatsAppMediaFolderAccess = hasMediaAccess,
+                        whatsappFolderItems = updatedWaMap,
+                        selectedIds = if (state.selectedSource == MediaSource.WHATSAPP) {
+                            state.selectedIds.intersect(validIds)
+                        } else {
+                            state.selectedIds
+                        },
                         isLoading = false,
                         isRefreshing = false
                     )
@@ -1074,6 +1114,7 @@ class StatusViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 hasAccessBySource = computeAccessMap(),
                 hasWaBusinessAccess = computeWaBusinessAccess(),
+                hasWhatsAppMediaFolderAccess = repository.hasWhatsAppMediaFolderAccess(),
                 hasAudioReadPermission = hasAudioReadPermission()
             )
         }

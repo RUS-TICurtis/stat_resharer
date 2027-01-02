@@ -234,7 +234,7 @@ class SourcePreferences(private val context: Context) {
         private const val KEY_MP3_BITRATE = "mp3_bitrate_kbps"
         private const val KEY_WA_BUSINESS_URI = "saf_uri_WHATSAPP_BUSINESS"
         private const val KEY_SHIZUKU_GUIDE_SEEN = "shizuku_first_time_guide_seen"
-        const val WA_BUSINESS_SAF_PATH = "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"
+        const val WA_BUSINESS_SAF_PATH = "Android/media/com.whatsapp.w4b/WhatsApp Business/Media"
         val WA_BUSINESS_LEGACY_PATHS = listOf(
             "WhatsApp Business/Media/.Statuses",
             "Android/media/com.whatsapp.w4b/WhatsApp Business/Media/.Statuses"

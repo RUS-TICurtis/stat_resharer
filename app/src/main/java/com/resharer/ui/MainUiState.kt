@@ -15,6 +15,7 @@ import com.resharer.data.StatusMediaUtils
 import com.resharer.data.StepByStepShareState
 import com.resharer.data.TelegramFolder
 import com.resharer.data.TelegramFolderSummary
+import com.resharer.data.WhatsAppFolder
 import com.resharer.shizuku.ShizukuStatus
 
 enum class InboundShareAction {
@@ -54,6 +55,9 @@ data class MainUiState(
     val editingMp3Item: ConvertedMp3Item? = null,
     val editingMp3Metadata: Id3Metadata? = null,
     val hasWaBusinessAccess: Boolean = false,
+    val hasWhatsAppMediaFolderAccess: Boolean = false,
+    val activeWhatsAppFolder: WhatsAppFolder = WhatsAppFolder.STATUSES,
+    val whatsappFolderItems: Map<WhatsAppFolder, List<StatusItem>> = emptyMap(),
     val hasAudioReadPermission: Boolean = true,
     val isSettingsOpen: Boolean = false,
     val settings: AppSettings = AppSettings(),
@@ -64,10 +68,10 @@ data class MainUiState(
     val snackbarMessage: String? = null
 ) {
     val activeRawItems: List<StatusItem>
-        get() = if (selectedSource == MediaSource.TELEGRAM) {
-            activeTelegramFolder?.let { telegramFolderItems[it] }.orEmpty()
-        } else {
-            itemsBySource[selectedSource].orEmpty()
+        get() = when (selectedSource) {
+            MediaSource.TELEGRAM -> activeTelegramFolder?.let { telegramFolderItems[it] }.orEmpty()
+            MediaSource.WHATSAPP -> whatsappFolderItems[activeWhatsAppFolder].orEmpty()
+            else -> itemsBySource[selectedSource].orEmpty()
         }
 
     val visibleItems: List<StatusItem>
@@ -93,7 +97,11 @@ data class MainUiState(
         }
 
     val hasActiveAccess: Boolean
-        get() = hasAccessBySource[selectedSource] ?: !selectedSource.requiresFolderAccess
+        get() = if (selectedSource == MediaSource.WHATSAPP && activeWhatsAppFolder != WhatsAppFolder.STATUSES) {
+            hasWhatsAppMediaFolderAccess
+        } else {
+            hasAccessBySource[selectedSource] ?: !selectedSource.requiresFolderAccess
+        }
 
     val isSelectionMode: Boolean
         get() = selectedIds.isNotEmpty()

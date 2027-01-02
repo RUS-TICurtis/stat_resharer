@@ -132,7 +132,7 @@ internal fun FolderOnboardingCard(
                             "Use Shizuku (no root) to read /Android/data/org.telegram.messenger/files/Telegram directly, or allow MediaStore access for public Telegram folders."
                         }
                         isSaf -> {
-                            "Tap the button below and select \"Use this folder\" to grant one-time read access to:\n${source.safRelativePath}\n\nTip: If .Statuses isn't visible, tap ⋮ → Show hidden files."
+                            "Tap the button below and select \"Use this folder\" to grant one-time read access to:\n${source.safRelativePath}\n\nThis lets Resharer browse Statuses, Docs, Images, Videos, Audio & Voice Notes."
                         }
                         else -> {
                             "Grant storage permission so Resharer can list locally cached media from ${source.label}."
@@ -188,8 +188,12 @@ internal fun FolderOnboardingCard(
 @Composable
 internal fun EmptyStateView(
     source: MediaSource,
-    filter: MediaFilter
+    filter: MediaFilter,
+    whatsAppFolderLabel: String? = null
 ) {
+    val isNonStatusWa = source == MediaSource.WHATSAPP &&
+        !whatsAppFolderLabel.isNullOrBlank() &&
+        !whatsAppFolderLabel.equals("Statuses", ignoreCase = true)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -205,8 +209,9 @@ internal fun EmptyStateView(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = when (source) {
-                    MediaSource.SAVED -> "No saved ${filter.label.lowercase()} yet"
+                text = when {
+                    source == MediaSource.SAVED -> "No saved ${filter.label.lowercase()} yet"
+                    isNonStatusWa -> "No ${whatsAppFolderLabel!!.lowercase()} found in WhatsApp"
                     else -> "No ${filter.label.lowercase()} found in ${source.label}"
                 },
                 style = MaterialTheme.typography.titleMedium,
@@ -214,9 +219,10 @@ internal fun EmptyStateView(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = when (source) {
-                    MediaSource.SAVED -> "Save statuses from any tab and they will stay here even after 24 hours."
-                    MediaSource.TELEGRAM -> "Enable Telegram's \"Save to Gallery\" setting for automatic syncing, or tap Share → Resharer directly inside Telegram."
+                text = when {
+                    source == MediaSource.SAVED -> "Save statuses from any tab and they will stay here even after 24 hours."
+                    source == MediaSource.TELEGRAM -> "Enable Telegram's \"Save to Gallery\" setting for automatic syncing, or tap Share → Resharer directly inside Telegram."
+                    isNonStatusWa -> "Received ${whatsAppFolderLabel!!.lowercase()} in WhatsApp will appear here. Pull down to refresh."
                     else -> "View statuses in ${source.label} first, then return here or pull down to refresh."
                 },
                 style = MaterialTheme.typography.bodyMedium,

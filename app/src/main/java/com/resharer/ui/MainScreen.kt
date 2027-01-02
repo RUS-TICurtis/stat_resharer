@@ -66,6 +66,7 @@ import com.resharer.data.MediaSource
 import com.resharer.data.MediaType
 import com.resharer.data.MultiShareAdvice
 import com.resharer.data.TelegramFolder
+import com.resharer.data.WhatsAppFolder
 import com.resharer.share.ShareHelper
 import com.resharer.share.ShareResult
 import com.resharer.share.ShareTarget
@@ -86,6 +87,7 @@ import com.resharer.ui.components.ShizukuPromptBanner
 import com.resharer.ui.components.StatusGridTile
 import com.resharer.ui.components.TelegramControlBar
 import com.resharer.ui.components.TelegramFolderGrid
+import com.resharer.ui.components.WhatsAppFolderBar
 import com.resharer.ui.components.iconForSource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -408,9 +410,19 @@ fun MainScreen(
             ) {
                 val isMp3Tab = uiState.selectedSource == MediaSource.MP3_CONVERTER
                 val isReshareTab = uiState.selectedSource == MediaSource.RESHARE
+                val isWhatsAppTab = uiState.selectedSource == MediaSource.WHATSAPP
                 val isTelegramLanding = uiState.selectedSource == MediaSource.TELEGRAM && uiState.activeTelegramFolder == null
 
-                if (!isTelegramLanding && !isMp3Tab && !isReshareTab) {
+                if (isWhatsAppTab) {
+                    WhatsAppFolderBar(
+                        selectedFolder = uiState.activeWhatsAppFolder,
+                        onSelectFolder = { folder -> viewModel.selectWhatsAppFolder(folder) }
+                    )
+                }
+
+                val showFilterTabs = !isTelegramLanding && !isMp3Tab && !isReshareTab &&
+                    (!isWhatsAppTab || uiState.activeWhatsAppFolder == WhatsAppFolder.STATUSES)
+                if (showFilterTabs) {
                     val showFilesTab = uiState.selectedSource == MediaSource.TELEGRAM || uiState.fileCount > 0
                     val hidePhotosTab = uiState.selectedSource == MediaSource.TELEGRAM &&
                         uiState.telegramHideImages &&
@@ -576,10 +588,15 @@ fun MainScreen(
                                     onOpenFolder = { folder -> viewModel.openTelegramFolder(folder) }
                                 )
                             } else if (uiState.visibleItems.isEmpty()) {
-                                EmptyStateView(source = uiState.selectedSource, filter = uiState.selectedFilter)
+                                EmptyStateView(
+                                    source = uiState.selectedSource,
+                                    filter = uiState.selectedFilter,
+                                    whatsAppFolderLabel = if (isWhatsAppTab) uiState.activeWhatsAppFolder.label else null
+                                )
                             } else {
                                 val showAsFileList = uiState.selectedFilter == MediaFilter.FILES ||
                                     uiState.activeTelegramFolder?.isFileCentric == true ||
+                                    (isWhatsAppTab && uiState.activeWhatsAppFolder.isFileCentric) ||
                                     uiState.visibleItems.all { it.type == MediaType.FILE }
 
                                 if (showAsFileList) {

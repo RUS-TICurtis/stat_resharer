@@ -16,7 +16,7 @@ enum class MediaSource(
     WHATSAPP(
         label = "WhatsApp",
         shortLabel = "WhatsApp",
-        safRelativePath = "Android/media/com.whatsapp/WhatsApp/Media/.Statuses",
+        safRelativePath = "Android/media/com.whatsapp/WhatsApp/Media",
         legacyRelativePaths = listOf(
             "WhatsApp/Media/.Statuses",
             "Android/media/com.whatsapp/WhatsApp/Media/.Statuses"
@@ -69,6 +69,22 @@ enum class MediaSource(
         recursive = false,
         requiresFolderAccess = false
     )
+}
+
+enum class WhatsAppFolder(
+    val label: String,
+    val subfolderName: String,
+    val includeFiles: Boolean = false,
+    val recursive: Boolean = false,
+    val isFileCentric: Boolean = false,
+    val isEphemeral24h: Boolean = false
+) {
+    STATUSES("Statuses", ".Statuses", includeFiles = false, recursive = false, isFileCentric = false, isEphemeral24h = true),
+    DOCUMENTS("Docs", "WhatsApp Documents", includeFiles = true, recursive = false, isFileCentric = true),
+    IMAGES("Images", "WhatsApp Images", includeFiles = false, recursive = false, isFileCentric = false),
+    VIDEO("Video", "WhatsApp Video", includeFiles = false, recursive = false, isFileCentric = false),
+    AUDIO("Audio", "WhatsApp Audio", includeFiles = true, recursive = false, isFileCentric = true),
+    VOICE_NOTES("Voice Notes", "WhatsApp Voice Notes", includeFiles = true, recursive = true, isFileCentric = true)
 }
 
 enum class TelegramFolder(
@@ -136,7 +152,8 @@ data class StatusItem(
     val source: MediaSource,
     val isSaved: Boolean = false,
     val filePath: String? = null,
-    val isInbound: Boolean = false
+    val isInbound: Boolean = false,
+    val isEphemeral: Boolean = source.isEphemeral24h
 )
 
 data class StatusExpiryInfo(
@@ -157,9 +174,10 @@ object StatusMediaUtils {
         source: MediaSource,
         isSaved: Boolean,
         lastModifiedMs: Long,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        isEphemeral: Boolean = source.isEphemeral24h
     ): StatusExpiryInfo? {
-        if (!source.isEphemeral24h || isSaved || lastModifiedMs <= 0L) return null
+        if (!isEphemeral || isSaved || lastModifiedMs <= 0L) return null
         val remaining = (lastModifiedMs + STATUS_TTL_MILLIS) - nowMs
         if (remaining <= 0L) {
             return StatusExpiryInfo(

@@ -14,7 +14,7 @@ class Id3TagEditorTest {
 
         val meta = Id3Metadata(
             title = "Summer Vibe",
-            artist = "Stat Resharer",
+            artist = "Resharer",
             album = "My Statuses",
             coverBytes = fakeCover,
             coverMimeType = "image/jpeg"
@@ -25,7 +25,7 @@ class Id3TagEditorTest {
 
         val readBack = Id3TagEditor.readTags(tagged)
         assertEquals("Summer Vibe", readBack.title)
-        assertEquals("Stat Resharer", readBack.artist)
+        assertEquals("Resharer", readBack.artist)
         assertEquals("My Statuses", readBack.album)
         assertEquals("image/jpeg", readBack.coverMimeType)
         assertArrayEquals(fakeCover, readBack.coverBytes)

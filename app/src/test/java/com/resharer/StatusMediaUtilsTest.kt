@@ -45,7 +45,7 @@ class StatusMediaUtilsTest {
         assertFalse(MediaSource.MP3_CONVERTER.requiresFolderAccess)
         assertTrue(MediaSource.TELEGRAM.recursive)
         assertFalse(MediaSource.SAVED.requiresFolderAccess)
-        assertTrue(MediaSource.WHATSAPP.safRelativePath.endsWith(".Statuses"))
+        assertTrue(MediaSource.WHATSAPP.safRelativePath.endsWith("/Media"))
         assertTrue(MediaSource.WHATSAPP.isEphemeral24h)
         assertFalse(MediaSource.MP3_CONVERTER.isEphemeral24h)
         assertFalse(MediaSource.TELEGRAM.isEphemeral24h)
@@ -69,6 +69,7 @@ class StatusMediaUtilsTest {
 
         // Saved items and non-ephemeral sources return null
         assertNull(StatusMediaUtils.computeExpiry(MediaSource.WHATSAPP, isSaved = true, lastModifiedMs = tenHoursAgo, nowMs = now))
+        assertNull(StatusMediaUtils.computeExpiry(MediaSource.WHATSAPP, isSaved = false, lastModifiedMs = tenHoursAgo, nowMs = now, isEphemeral = false))
         assertNull(StatusMediaUtils.computeExpiry(MediaSource.TELEGRAM, isSaved = false, lastModifiedMs = tenHoursAgo, nowMs = now))
         assertNull(StatusMediaUtils.computeExpiry(MediaSource.SAVED, isSaved = true, lastModifiedMs = tenHoursAgo, nowMs = now))
     }

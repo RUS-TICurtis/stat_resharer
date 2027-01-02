@@ -180,9 +180,14 @@ internal fun StatusGridTile(
             }
         }
 
-        val expiry = remember(item.id, item.isSaved, item.lastModified, showExpiryBadge) {
+        val expiry = remember(item.id, item.isSaved, item.lastModified, showExpiryBadge, item.isEphemeral) {
             if (showExpiryBadge) {
-                StatusMediaUtils.computeExpiry(item.source, item.isSaved, item.lastModified)
+                StatusMediaUtils.computeExpiry(
+                    source = item.source,
+                    isSaved = item.isSaved,
+                    lastModifiedMs = item.lastModified,
+                    isEphemeral = item.isEphemeral
+                )
             } else null
         }
         if (expiry != null) {
